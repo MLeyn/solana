@@ -1,0 +1,23 @@
+skip_local_validator = true
+
+[toolchain]
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+my_solana_program = "714AawqgpXw5cyr1K6coa7n69f3fTLoAw5WHsVVxYEkm"
+
+[programs.devnet]
+my_solana_program = "714AawqgpXw5cyr1K6coa7n69f3fTLoAw5WHsVVxYEkm"
+
+[provider]
+cluster = "localnet"
+wallet = "~/.config/solana/id.json"
+
+[scripts]
+test = "cargo test"
+
+[hooks]
+
