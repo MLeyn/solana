@@ -1,0 +1,87 @@
+use anchor_lang::prelude::*;
+use anchor_lang::{InstructionData, ToAccountMetas};
+use solana_program_test::*;
+use solana_sdk::{
+    signature::Signer,
+    transaction::Transaction,
+};
+
+use my_solana_program::{accounts, instruction, Counter};
+
+#[tokio::test]
+async fn test_counter() {
+    let program_id = my_solana_program::id();
+
+    let mut context = ProgramTest::new(
+        "my_solana_program",
+        program_id,
+        processor!(my_solana_program::entry),
+    )
+    .start_with_context()
+    .await;
+
+    let counter = Keypair::new();
+    let authority = context.payer.pubkey();
+
+    let initialize_ix = solana_sdk::instruction::Instruction {
+        program_id,
+        accounts: accounts::Initialize {
+            counter: counter.pubkey(),
+            authority,
+            system_program: anchor_lang::system_program::ID,
+        }
+        .to_account_metas(None),
+        data: instruction::Initialize {}.data(),
+    };
+
+    let tx = Transaction::new_signed_with_payer(
+        &[initialize_ix],
+        Some(&authority),
+        &[&context.payer, &counter],
+        context.last_blockhash,
+    );
+
+    context.banks_client.process_transaction(tx).await.unwrap();
+
+    let account = context
+        .banks_client
+        .get_account(counter.pubkey())
+        .await
+        .unwrap()
+        .unwrap();
+
+    let mut data: &[u8] = &account.data;
+    let state = Counter::try_deserialize(&mut data).unwrap();
+    assert_eq!(state.count, 0);
+
+    let increment_ix = solana_sdk::instruction::Instruction {
+        program_id,
+        accounts: accounts::UpdateCounter {
+            counter: counter.pubkey(),
+            authority,
+        }
+        .to_account_metas(None),
+        data: instruction::Increment {}.data(),
+    };
+
+    let tx = Transaction::new_signed_with_payer(
+        &[increment_ix],
+        Some(&authority),
+        &[&context.payer],
+        context.last_blockhash,
+    );
+
+    context.banks_client.process_transaction(tx).await.unwrap();
+
+    let account = context
+        .banks_client
+        .get_account(counter.pubkey())
+        .await
+        .unwrap()
+        .unwrap();
+
+    let mut data: &[u8] = &account.data;
+    let state = Counter::try_deserialize(&mut data).unwrap();
+    assert_eq!(state.count, 1);
+}
+
